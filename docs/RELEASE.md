@@ -134,6 +134,18 @@ Optional metadata push (name/subtitle/description/keywords/review notes live in
 eas metadata:push
 ```
 
+`eas metadata` replaces each field it sends, so `store.config.json` must hold
+every field App Review requires. Three rules came out of the 1.7.0 push:
+
+- `keywords` is a list, not a comma-separated string (the push fails on
+  `info.keywords?.join`).
+- Keep `supportUrl` in it. Left out, the push clears the field and Add for
+  Review refuses the version.
+- No `apple.review` block. It needs the reviewer contact's name, email and
+  phone, and this repo is public. App Review contact and notes live only in
+  App Store Connect; the notes for each version are in its
+  `docs/store/RELEASE-NOTES-*.md`.
+
 Full flow + App Store Connect checklist: `subwave-app-ios-release` skill and
 `PRODUCTION-READINESS.md` Phase C.
 

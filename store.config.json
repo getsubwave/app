@@ -4,17 +4,28 @@
     "info": {
       "en-US": {
         "title": "SUB/WAVE",
-        "subtitle": "Self-hosted internet radio",
-        "description": "SUB/WAVE is a player for personal internet radio stations. One stream, one broadcast — everyone tuned in hears the same thing at the same time, with an AI DJ picking the music and talking between tracks.\n\nThe app is a client for any SUB/WAVE station. It opens on the public demo station out of the box, and you can point it at your own self-hosted station by address — no account, no sign-up.\n\n- Live now-playing with cover art and a running timeline\n- The booth: read what the DJ is saying on the mic\n- Weekly show schedule\n- Send a request to the station\n- Background audio with lock-screen, CarPlay, and headphone controls\n- Switchable colour themes\n\nNo account. No analytics. No trackers. The app stores only the list of stations you've tuned to, on your device.",
-        "keywords": "radio,internet radio,stream,AI DJ,music,icecast,self-hosted,broadcast,live,player",
+        "subtitle": "One stream, an AI DJ, no skip",
+        "description": "SUB/WAVE is a player for personal internet radio stations. One stream, one broadcast: everyone tuned in hears the same song at the same time, with an AI DJ picking the music and talking between tracks.\n\nThe app works with any SUB/WAVE station. It opens on the public demo station, and you can point it at your own self-hosted station by its address.\n\n- Now playing, with cover art, a waveform and what the DJ is thinking\n- Synced lyrics that light up word by word as they're sung\n- The booth: read what the DJ is saying on the mic\n- The weekly show schedule, what's up next and what just played\n- Send a request and see what the DJ did with it\n- A live card on the Lock Screen, in the Dynamic Island and on Apple Watch\n- Siri and Shortcuts: tune in, ask what's playing, like a song or request one, hands-free\n- CarPlay: pick a station on your car's screen\n- Background audio with Control Center, Lock Screen and headphone controls\n- Native on iPad, in any orientation and in Split View\n- Works with password-protected stations\n- Seven colour themes, light and dark\n\nNo account. No analytics. No trackers. The app stores only the list of stations you've tuned to, on your device.",
+        "keywords": [
+          "radio",
+          "internet radio",
+          "stream",
+          "AI DJ",
+          "music",
+          "icecast",
+          "self-hosted",
+          "broadcast",
+          "live",
+          "player"
+        ],
+        "supportUrl": "https://www.getsubwave.com",
         "marketingUrl": "https://www.getsubwave.com",
-        "privacyPolicyUrl": "https://www.getsubwave.com/privacy"
+        "privacyPolicyUrl": "https://www.getsubwave.com/privacy",
+        "releaseNotes": "Siri, CarPlay and iPad.\n\n• Siri and Shortcuts: say \"Hey Siri, play SUB/WAVE\" to tune in, or ask what's playing, like the song, or request one, all without opening the app. Name a saved station to switch to it.\n• CarPlay: pick a station on your car's screen.\n• Control Center, the Lock Screen and the Action button get a SUB/WAVE on/off control, and your saved stations show up in Spotlight.\n• SUB/WAVE now runs natively on iPad, in portrait, landscape and Split View.\n\nAlso in this release:\n\n• When you tune in to a station that's just waking up, the app skips its leftover silence so the music starts sooner.\n• The Shows page now has each show's description.\n• Edit or remove a saved station login, and see when a station rejects it.\n• If the stream misbehaves, share a playback log from the About sheet. It leaves out your passwords and logins.\n• Steadier playback on a flaky connection: the stream reloads only when it has really stalled, so you no longer hear the same few seconds twice."
       }
     },
-    "categories": ["MUSIC"],
-    "review": {
-      "demoRequired": false,
-      "notes": "SUB/WAVE is a listener client for self-hosted SUB/WAVE internet-radio stations (open-source project). No login is required. To review live: the app opens on the public demo station at https://www.getsubwave.com — tap the power ring to tune in and you'll hear the live broadcast. UIBackgroundModes: audio is required because this is a radio player — playback continues in the background and is controllable from the lock screen / CarPlay (Play, Pause, Stop only; there is no Skip on a shared live stream). The app collects no data."
-    }
+    "categories": [
+      "MUSIC"
+    ]
   }
 }
