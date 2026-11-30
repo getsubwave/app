@@ -176,16 +176,26 @@ engine to read out content aren't permitted*. A browse tree doesn't change
 that, so whether the car listing survives a second review is a **decision, not
 code**. The plan:
 
-1. **Play Console, once:** Advanced settings → Form factors → Add form factor →
-   **Android Auto**, and opt in. A bundle that declares
-   `com.google.android.gms.car.application` goes through Google's extra manual
-   car review.
+1. **No opt-in.** Play Console's Form factors menu offers Android TV, Wear OS
+   and Android Automotive OS, not Android Auto (Automotive OS is cars with
+   Android built in, which this app doesn't target). Play recognises an
+   Android Auto app from the bundle: one that declares
+   `com.google.android.gms.car.application` goes through Google's extra
+   manual car review.
 2. **Closed testing with Android Auto:**
 
    ```bash
    eas build  --profile production-auto --platform android
    eas submit --profile production-auto --platform android   # track "alpha" = closed testing, as a draft
    ```
+
+   Without `secrets/play-service-account.json` (gitignored; the key is for the
+   Zeiq developer account that owns the app), `eas submit` can't upload, so
+   upload by hand: Play Console → Test and release → Closed testing → Alpha →
+   Create new release, drop in the `.aab` from the build's artifact link, add
+   the Play release notes from `docs/store/RELEASE-NOTES-*.md`, save, then
+   Publishing overview → Send changes for review. The 1.7.0 release
+   (versionCode 25) went this way on 30 Nov 2026, to the Internal Testers list.
 
    Why closed testing (`alpha`) and not `internal`: Google's car review is
    *none* on internal testing, *non-blocking* on closed testing and
@@ -194,7 +204,11 @@ code**. The plan:
    us whether the listing passes; closed testing gets the verdict without
    holding the build back. The release lands as a draft, so a person sends it
    for review in Play Console.
-3. **Review notes** (Play Console → the release / App access): say plainly
+3. **Review notes.** Play has no free-text field for them on an app with no
+   restricted access: App content → Sign-in details only takes instructions
+   when you answer that part of the app is restricted, which this app isn't, so
+   don't answer Yes to make room. Keep the note ready and send it in a reply
+   in the Policy inbox if Google raises #477 again. It should say plainly
    that the DJ voice is generated on the station's server and mixed into the
    Icecast audio stream with the music, like a broadcast radio presenter; **the
    app runs no TTS engine and reads no text aloud**, it plays one live audio
