@@ -19,6 +19,7 @@ import {
 import { NO_STATION_MESSAGE } from '../src/intents/station-messages.ts';
 import { CAR_PICK_BUDGET_MS, createCarPicks } from '../src/intents/car-picks.ts';
 import {
+  ARRIVAL_WAIT_MS,
   NOT_SAVED_MESSAGE,
   tuneIn,
   tuneInByName,
@@ -60,6 +61,7 @@ interface Opts {
 function intents(o: Opts = {}) {
   const calls: string[] = [];
   const onAirStates: boolean[] = [];
+  const arrivalWaits: number[] = [];
   let active = o.active === undefined ? NIGHT.url : o.active;
   const deps: TuneDeps = {
     loadStore: async () => ({ activeStation: active, recents: [NIGHT, WAVE] }),
@@ -75,8 +77,9 @@ function intents(o: Opts = {}) {
       calls.push('player tunes in');
       return true;
     },
-    tuneInOnArrival: (base) => {
+    tuneInOnArrival: (base, timeoutMs) => {
       calls.push(`arm ${base}`);
+      arrivalWaits.push(timeoutMs);
       return {
         taken: Promise.resolve(o.arrives ?? true),
         cancel: () => calls.push('disarm'),
@@ -113,7 +116,7 @@ function intents(o: Opts = {}) {
     setOnAir: (on) => onAirStates.push(on),
     log: () => {},
   };
-  return { deps, calls, onAirStates };
+  return { deps, calls, onAirStates, arrivalWaits };
 }
 
 test('with the player mounted, a tune-in is handed to it, never loaded directly', async () => {
@@ -161,6 +164,27 @@ test('a switch with the player mounted lets the player tune in on the new statio
   // Armed before StationContext hears of it; no teardown or load here.
   assert.deepEqual(s.calls, ['store SUB/WAVE', `arm ${WAVE.url}`, 'announce', 'disarm']);
   assert.deepEqual(s.onAirStates, [true]);
+});
+
+test('a switch stays armed for the whole budget, so a slow render still tunes in', async () => {
+  // A CarPlay or Android Auto pick with the phone locked: StationContext's
+  // re-render can land after ARRIVAL_WAIT_MS, and a lapsed arrival leaves the
+  // player on the new station, silent, until the driver presses Play.
+  const s = intents({ mounted: true });
+  const deadline = Date.now() + CAR_PICK_BUDGET_MS;
+  s.deps.startAndWait = async (start) => {
+    await start();
+    return true;
+  };
+  assert.deepEqual(await tuneIn(s.deps, WAVE.url, deadline), { ok: true });
+  assert.equal(s.arrivalWaits.length, 1);
+  assert.ok(s.arrivalWaits[0] > ARRIVAL_WAIT_MS);
+  assert.ok(s.arrivalWaits[0] <= CAR_PICK_BUDGET_MS);
+
+  // A budget already spent still gives the player the usual render's time.
+  const late = intents({ mounted: true });
+  await tuneIn(late.deps, WAVE.url, DEADLINE);
+  assert.deepEqual(late.arrivalWaits, [ARRIVAL_WAIT_MS]);
 });
 
 test('a switch the player never reaches is a failure, and the control is the player’s', async () => {

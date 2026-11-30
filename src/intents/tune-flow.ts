@@ -12,6 +12,7 @@
 import type { IntentReply } from '../../modules/app-intents';
 import { splitStationAddress, type StoredStationRef } from '../lib/station-credentials';
 import { findSavedStation, matchStations, stationsForSiri } from '../lib/station-store';
+import { timeLeft } from './deadline';
 import { NO_STATION_MESSAGE } from './station-messages';
 
 /** Why a tune-in failed, for a caller that says more than Siri's message:
@@ -27,8 +28,11 @@ export interface TuneReply extends IntentReply {
 
 export const NOT_SAVED_MESSAGE = "That station isn't saved in SUB/WAVE. Add it in the app first.";
 
-/** How long a switch waits for StationContext to hand the player the new
- *  station: a store read and a render. */
+/** The least a switch waits for StationContext to hand the player the new
+ *  station: a store read and a render. It waits out the caller's whole budget
+ *  when that is longer, because a lapsed arrival leaves the player on the new
+ *  station without tuning in, and a render in the background (a CarPlay or
+ *  Android Auto pick with the phone locked) can take longer than this. */
 export const ARRIVAL_WAIT_MS = 3000;
 
 export interface TuneDeps {
@@ -132,7 +136,10 @@ async function switchTo(
     // The player stops the old station and tunes in to this one when its
     // base changes; armed first, so a fast store read is not missed.
     deps.log('intent station switch: handed to the player');
-    const arrival = deps.tuneInOnArrival(base, ARRIVAL_WAIT_MS);
+    const arrival = deps.tuneInOnArrival(
+      base,
+      Math.max(ARRIVAL_WAIT_MS, timeLeft(deadline, Date.now())),
+    );
     deps.announceSwitch();
     const ok = await deps.startAndWait(async () => {
       if (!(await arrival.taken)) throw new Error('the player did not reach the station');
