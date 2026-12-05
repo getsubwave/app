@@ -274,3 +274,15 @@ test("matchStations keeps Siri's rule: the same generic words and shortest term"
   assert.ok(tsMin, 'the shortest-term check not found in station-store.ts');
   assert.equal(swiftMin, tsMin, 'the shortest term differs: change both');
 });
+
+test("the car's events are subscribed to on Android only", () => {
+  // iOS RNTP lists neither, and subscribing to an event it does not list is an
+  // error screen at every launch of a debug build.
+  const service = read('service.ts');
+  const gate = service.indexOf("if (Platform.OS === 'android') {");
+  assert.ok(gate > 0, 'service.ts has no Android gate');
+  for (const event of ['Event.RemotePlayId', 'Event.RemotePlaySearch']) {
+    assert.ok(service.indexOf(event) > gate, `${event} is subscribed to outside the Android gate`);
+    assert.equal(service.split(event).length - 1, 1, `${event} is subscribed to more than once`);
+  }
+});
