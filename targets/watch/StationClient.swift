@@ -32,11 +32,14 @@ struct WatchTrack: Decodable, Equatable {
 struct NowPlayingReply: Decodable {
   struct Stream: Decodable {
     var bufferSeconds: Double?
+    /// The station also serves the AAC mount. Absent on an older controller.
+    var aacEnabled: Bool?
     init(from decoder: Decoder) throws {
       let c = try decoder.container(keyedBy: CodingKeys.self)
       bufferSeconds = c.lenient(.bufferSeconds)
+      aacEnabled = c.lenient(.aacEnabled)
     }
-    private enum CodingKeys: String, CodingKey { case bufferSeconds }
+    private enum CodingKeys: String, CodingKey { case bufferSeconds, aacEnabled }
   }
 
   struct Show: Decodable {
@@ -179,6 +182,16 @@ extension KeyedDecodingContainer {
   }
 }
 
+/// The mounts AVPlayer can play: the two streamFormat.ts allows on iOS. Opus
+/// and FLAC come in Ogg, which AVPlayer cannot demux.
+enum WatchStreamFormat: String {
+  /// Served by every station.
+  case mp3
+  /// Fewer bits for the same sound, which is what a watch on cellular wants.
+  /// Only on a station whose feed says it serves it.
+  case aac
+}
+
 struct StationClient {
   let base: String
   let secrets: StationSecrets
@@ -261,10 +274,9 @@ struct StationClient {
     return UIImage(data: data)
   }
 
-  /// The MP3 mount, which every station serves, with the station password as
-  /// `?auth=` when there is one.
-  var streamURL: URL? {
-    var address = "\(base)/stream.mp3"
+  /// A mount, with the station password as `?auth=` when there is one.
+  func streamURL(_ format: WatchStreamFormat) -> URL? {
+    var address = "\(base)/stream.\(format.rawValue)"
     if let password = secrets.password, !password.isEmpty {
       var allowed = CharacterSet.alphanumerics
       allowed.insert(charactersIn: "-_.~")

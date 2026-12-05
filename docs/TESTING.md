@@ -610,9 +610,13 @@ the audio has two homes, picked on the watch (`WatchOutput`):
   (`SubwaveIntentBridge`), so a tune-in from the wrist is `src/intents/tune.ts`
   like Siri's: handed to the mounted player when there is one, and through
   `stream-recovery.ts`. The Digital Crown turns the iPhone's volume.
-- **Apple Watch**: `WatchPlayer`, an `AVPlayer` on the station's MP3 mount.
+- **Apple Watch**: `WatchPlayer`, an `AVPlayer` on the station's stream.
   watchOS plays long audio only to Bluetooth headphones (or the speaker, on the
   watches that allow it) and shows its own route picker when none is connected.
+  It asks for the AAC mount on a station whose feed says it serves one (fewer
+  bits, for a watch on cellular) with MP3 behind it: a load that never plays
+  gives way to MP3 for as long as that stream is wanted. Elsewhere it is MP3.
+  The mount is chosen when the stream starts and never changed under it.
 
 **How the stations get there.** Two channels, and the split is the point:
 
@@ -692,7 +696,9 @@ xcrun simctl launch booted com.getsubwave.app.watchkitapp
 
 Nothing scripted can tap a watch simulator, so a **debug** build takes two launch
 arguments: `-subwave.watch.output watch` picks the watch as the output for that
-launch, and `-subwaveAutoplay` presses play.
+launch, and `-subwaveAutoplay` presses play. A third, `-subwaveForceAAC`, asks
+for the AAC mount whatever the station says, which against a station with none
+shows the fall back to MP3.
 
 To see both ends talk, pair a watch simulator with an iPhone one
 (`xcrun simctl pair <watch> <phone>`), then build and run the **SUBWAVE** scheme,
@@ -713,7 +719,8 @@ Checked on paired simulators (watchOS 27.2, iOS 27.0, 2026-12-05): the station
 list reaches the watch; play on the watch tunes the iPhone in and the answer
 comes back; a tune-in made on the iPhone turns the watch's status on by itself;
 and the watch plays the MP3 mount by itself, `TUNING IN` then `ON AIR`. **Not
-checked, and each needs a real watch:** audio through headphones and the route
+checked, and each needs a real watch:** the AAC mount (the demo station serves
+none), audio through headphones and the route
 picker, playback with the wrist down and the iPhone out of reach, the Digital
 Crown, a watch launching an iPhone app that is not running, the Live Activity
 tap, the complication on a face, and signing on EAS.

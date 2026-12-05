@@ -62,6 +62,8 @@ final class WatchModel {
   @ObservationIgnored private var coverTask: Task<Void, Never>?
   @ObservationIgnored private var requestTask: Task<Void, Never>?
   @ObservationIgnored private var likeCheckedFor: String?
+  /// Stations whose feed said they serve the AAC mount, as last read.
+  @ObservationIgnored private var servesAAC: Set<String> = []
   @ObservationIgnored private var liking = false
   @ObservationIgnored private var syncing = false
   @ObservationIgnored private var lastSync: Date?
@@ -291,7 +293,19 @@ final class WatchModel {
       return
     }
     let client = client(for: activeID)
-    guard let url = client.streamURL else { return }
+    // AAC first on a station whose feed says it serves it: the same sound in
+    // fewer bits, which matters on a watch's cellular link and battery. MP3
+    // otherwise, and behind AAC as the mount to fall back to. Chosen when the
+    // stream starts and not changed under it, since a reload replays Icecast's
+    // burst.
+    var formats: [WatchStreamFormat] = servesAAC.contains(activeID) ? [.aac, .mp3] : [.mp3]
+    #if DEBUG
+      // -subwaveForceAAC asks for the AAC mount whatever the feed says. Against
+      // a station with none, it shows the fall back to MP3 (docs/TESTING.md).
+      if ProcessInfo.processInfo.arguments.contains("-subwaveForceAAC") { formats = [.aac, .mp3] }
+    #endif
+    let urls = formats.compactMap(client.streamURL)
+    guard !urls.isEmpty else { return }
     busy = true
     defer { busy = false }
     // One stream at a time: the iPhone stops when the watch takes over.
@@ -300,7 +314,7 @@ final class WatchModel {
         if await link.send(.tuneOut).ok { phoneOnAir = false }
       }
     }
-    guard await player.play(url: url, headers: client.streamHeaders) else { return }
+    guard await player.play(urls: urls, headers: client.streamHeaders) else { return }
     pushNowPlaying()
     runFeed()
   }
@@ -341,6 +355,11 @@ final class WatchModel {
     stationReachable = true
     stationOnline = nowPlaying.streamOnline != false
     show = nowPlaying.activeShow?.name
+    if nowPlaying.stream?.aacEnabled == true {
+      servesAAC.insert(station)
+    } else {
+      servesAAC.remove(station)
+    }
     if let state {
       locked = state.locked && (secrets[station]?.password ?? "").isEmpty
       if locked, playerPhase != .idle {

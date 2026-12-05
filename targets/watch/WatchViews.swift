@@ -95,7 +95,7 @@ private struct StatusLine: View {
     if model.output == .watch {
       switch model.playerPhase {
       case .connecting: return "TUNING IN"
-      case .waiting: return "RECONNECTING"
+      case .waiting: return "RETUNING"
       default: return "ON AIR"
       }
     }
@@ -111,6 +111,8 @@ private struct StatusLine: View {
         .font(.system(size: 10, weight: .semibold, design: .monospaced))
         .foregroundStyle(model.isOnAir ? Palette.accent : Palette.muted)
         .lineLimit(1)
+        // The smallest watch has room for about nine of these characters.
+        .minimumScaleFactor(0.8)
     }
   }
 }

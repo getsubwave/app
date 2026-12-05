@@ -144,6 +144,19 @@ test('the watch app keeps its hand-written Info.plist', () => {
   assert.match(read('.gitignore'), /^!targets\/watch\/Info\.plist$/m);
 });
 
+test('the watch plays only the mounts AVPlayer can, with MP3 as the floor', () => {
+  // streamFormat.ts: iOS gets MP3 and AAC; Opus and FLAC come in Ogg.
+  const formats = /enum WatchStreamFormat: String \{([\s\S]*?)\n\}/.exec(
+    read('targets/watch/StationClient.swift'),
+  )?.[1];
+  assert.deepEqual([...(formats ?? '').matchAll(/case (\w+)/g)].map((m) => m[1]), ['mp3', 'aac']);
+  // AAC only on a station whose feed says so, and never without MP3 behind it.
+  assert.match(
+    read('targets/watch/WatchModel.swift'),
+    /servesAAC\.contains\(activeID\) \? \[\.aac, \.mp3\] : \[\.mp3\]/,
+  );
+});
+
 test('the watch has no skip, and no stream probe', () => {
   const player = read('targets/watch/WatchPlayer.swift');
   for (const command of ['nextTrackCommand', 'previousTrackCommand', 'skipForwardCommand', 'skipBackwardCommand']) {

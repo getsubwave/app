@@ -47,7 +47,10 @@ final class WatchPlayer {
   /// The least time between one load and the next, by failures so far.
   private static let backoff: [TimeInterval] = [2, 4, 8, 16, 32, 60]
 
-  private var source: (url: URL, headers: [String: String])?
+  /// The mounts to play, best first, and which one is in use. The player
+  /// moves down the list, never back up, when a mount cannot be played.
+  private var source: (urls: [URL], headers: [String: String])?
+  private var mount = 0
   private var player: AVPlayer?
   private var itemObservers: [NSObjectProtocol] = []
   private var sessionObservers: [NSObjectProtocol] = []
@@ -56,7 +59,10 @@ final class WatchPlayer {
 
   private var interrupted = false
   private var itemFailed = false
-  private var lastPosition = -1.0
+  /// The clock at the last look. A new item starts at 0, so only a reading
+  /// past that counts as audio: 0 itself is what a load that will never play
+  /// reports too.
+  private var lastPosition = 0.0
   private var lastAdvance = Date()
   private var loadedAt = Date()
   private var upSince: Date?
@@ -67,9 +73,16 @@ final class WatchPlayer {
   /// Starts the stream. watchOS plays long audio only to headphones or a
   /// speaker it allows, and shows its own picker when none is connected; false
   /// when the listener cancels that, or the session cannot start.
-  func play(url: URL, headers: [String: String]) async -> Bool {
+  ///
+  /// `urls` is the station's mounts in order of preference. A load that never
+  /// plays anything gives way to the next mount for as long as this stream is
+  /// wanted: a station that says it serves AAC and does not, or a watch that
+  /// cannot play it, lands on MP3 instead of on silence.
+  func play(urls: [URL], headers: [String: String]) async -> Bool {
+    guard !urls.isEmpty else { return false }
     teardownPlayer()
-    source = (url, headers)
+    source = (urls, headers)
+    mount = 0
     failures = 0
     phase = .connecting
     let session = AVAudioSession.sharedInstance()
@@ -84,7 +97,7 @@ final class WatchPlayer {
       return false
     }
     // Stopped, or sent elsewhere, while the route picker was up.
-    guard source?.url == url else { return false }
+    guard source?.urls == urls else { return false }
     observeSession()
     registerRemoteCommands()
     load()
@@ -128,17 +141,18 @@ final class WatchPlayer {
 
   private func load() {
     guard let source else { return }
+    let url = source.urls[min(mount, source.urls.count - 1)]
     teardownPlayer()
     // The login as a header: AVPlayer drops URL userinfo (StationClient).
     let asset =
       source.headers.isEmpty
-      ? AVURLAsset(url: source.url)
-      : AVURLAsset(url: source.url, options: ["AVURLAssetHTTPHeaderFieldsKey": source.headers])
+      ? AVURLAsset(url: url)
+      : AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": source.headers])
     let item = AVPlayerItem(asset: asset)
     let player = AVPlayer(playerItem: item)
     self.player = player
     itemFailed = false
-    lastPosition = -1
+    lastPosition = 0
     upSince = nil
     loadedAt = Date()
     lastAdvance = loadedAt
@@ -198,6 +212,8 @@ final class WatchPlayer {
     // its reload is the first look at whether the station is still there, and
     // that one counts if it does not come up.
     if itemFailed || upSince == nil { failures += 1 }
+    // A load that never played: the next mount, if there is one, from here on.
+    if upSince == nil, let source, mount < source.urls.count - 1 { mount += 1 }
     if phase == .playing { phase = .waiting }
     load()
   }
