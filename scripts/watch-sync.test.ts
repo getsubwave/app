@@ -132,6 +132,18 @@ test('the watch app is the iPhone app\'s id plus .watchkitapp, and names the Liv
   assert.match(read('targets/watch/Info.plist'), new RegExp(`<string>${attributes}</string>`));
 });
 
+test('the watch app keeps its hand-written Info.plist', () => {
+  // Every other target's Info.plist is generated and gitignored. This one is
+  // tracked, because the plugin's default for a watch app is empty: without
+  // these keys the stream stops when the wrist drops, and an http:// station
+  // never loads.
+  const plist = read('targets/watch/Info.plist');
+  assert.match(plist, /<key>WKApplication<\/key>\s*<true\/>/);
+  assert.match(plist, /<key>UIBackgroundModes<\/key>\s*<array>\s*<string>audio<\/string>/);
+  assert.match(plist, /<key>NSAllowsArbitraryLoads<\/key>\s*<true\/>/);
+  assert.match(read('.gitignore'), /^!targets\/watch\/Info\.plist$/m);
+});
+
 test('the watch has no skip, and no stream probe', () => {
   const player = read('targets/watch/WatchPlayer.swift');
   for (const command of ['nextTrackCommand', 'previousTrackCommand', 'skipForwardCommand', 'skipBackwardCommand']) {

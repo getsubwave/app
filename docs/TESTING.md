@@ -651,6 +651,12 @@ What is easy to get wrong:
 - **The watch never checks a station password.** `POST /station-auth` and its
   rate limit stay the iPhone's (CLAUDE.md). The watch uses the password the
   iPhone verified, and with none it says to unlock the station on the iPhone.
+- **`targets/watch/Info.plist` is written by hand, and tracked.** Every other
+  target's Info.plist is generated at prebuild and gitignored, and the plugin's
+  default for a watch app is empty. Background audio, plain-HTTP stations
+  (`NSAllowsArbitraryLoads`, as the iPhone app has) and the Live Activity link
+  live only in this file, so `.gitignore` excepts it (`npm test` checks).
+  `Assets.xcassets` in a target folder is generated from its config and ignored.
 - **Do not add a `PrivacyInfo.xcprivacy` to `targets/watch/`.** React Native's
   `pod install` already copies the app's aggregated manifest into the watch app
   (it covers `UserDefaults`), and a second one fails the build with "Multiple

@@ -52,6 +52,12 @@ secrets/
 # native module build output
 modules/*/android/build/
 targets/*/Info.plist
+# ...except the watch app's, which is written by hand: background audio,
+# plain-HTTP stations and the Live Activity link live only there, and the
+# plugin's own default for a watch app is an empty plist.
+!targets/watch/Info.plist
+# generated at prebuild from each target's expo-target.config.js (colors, icon)
+targets/*/Assets.xcassets/
 
 # Claude outputs
 Claude outputs/
