@@ -583,6 +583,135 @@ carries a `#Preview` so the layout can be worked on without a device. It cannot
 run in Expo Go, and the Dynamic Island needs a Pro-class device or the matching
 simulator.
 
+### Apple Watch app — tune, heart, requests, and listening with no iPhone (iOS only)
+
+The Live Activity above puts a card on the wrist. This is the app behind it: tune
+in and out, switch station, heart the track, dictate a request, and play the
+stream **on the watch itself** with the iPhone left at home.
+
+React Native does not run on watchOS, so it is a second, Swift-only codebase that
+shares nothing with `src/`, and **OTA cannot reach it**: every change ships in a
+new binary.
+
+| Where | What |
+| --- | --- |
+| `targets/watch/` | The watch app (SwiftUI). `WatchModel` is the state, `StationClient` the station's API, `WatchPlayer` the stream, `PhoneLink` the iPhone. |
+| `targets/watch/_shared/` | Compiled into the watch app **and** the iPhone app: `WatchWire` (the keys both ends use) and `SubwaveWatchLink` (the iPhone's end, inside `#if os(iOS)`). |
+| `targets/watch-widget/` | The watch face complication and Smart Stack widget. A launcher: it shows the mark, never a track. |
+| `modules/watch-link/` | A pod with one app delegate subscriber, which starts the iPhone's end at launch. |
+| `src/intents/watch-sync.ts` | What the iPhone hands the watch when it syncs. |
+
+**The watch reads the station itself.** Now playing, the heart and requests go
+straight to the station's API from the watch, in reach of the iPhone or not. Only
+the audio has two homes, picked on the watch (`WatchOutput`):
+
+- **iPhone**: the watch asks over WatchConnectivity, and the iPhone app plays.
+  The message goes to JS through the App Intents bridge
+  (`SubwaveIntentBridge`), so a tune-in from the wrist is `src/intents/tune.ts`
+  like Siri's: handed to the mounted player when there is one, and through
+  `stream-recovery.ts`. The Digital Crown turns the iPhone's volume.
+- **Apple Watch**: `WatchPlayer`, an `AVPlayer` on the station's MP3 mount.
+  watchOS plays long audio only to Bluetooth headphones (or the speaker, on the
+  watches that allow it) and shows its own route picker when none is connected.
+
+**How the stations get there.** Two channels, and the split is the point:
+
+- The **application context**, iPhone to watch: the saved stations by name and
+  credential-free base, the active one, and whether the iPhone is on air. It is
+  the list Siri and CarPlay already get (`SavedStations`, `OnAirFlag`), pushed
+  whenever either changes. No login and no password, because the system keeps a
+  context on disk on both devices.
+- A **sync message**, watch to iPhone, answered with `watch-sync.ts`'s JSON: the
+  same stations with each one's Station login (as its `Authorization` header) and
+  station password. A message lives in memory only, and the watch files the
+  answer in its **keychain** (`WatchKeychain`, this device only). The watch asks
+  when the list changes, and otherwise at most every ten minutes, since asking
+  wakes the iPhone app.
+
+Until the first sync the watch has one station, the featured one, so the app
+plays something the first time it is opened.
+
+What is easy to get wrong:
+
+- **`_shared/` compiles into both apps.** Anything there that is not for the
+  watch goes inside `#if os(iOS)`. The iPhone's end lives there, not in a pod,
+  because only the app target can call `SubwaveIntentBridge`.
+- **The link starts at launch, by name.** The watch can launch the iPhone app
+  into the background to deliver a message, and WatchConnectivity hands it over
+  only once the session has a delegate. So `modules/watch-link` starts it from
+  `didFinishLaunching`, reaching the app-target class as `SubwaveWatchLink`, a
+  STRING (`npm test` checks the two agree).
+- **A background launch has no screen, so React Native may not be running.**
+  `SubwaveWatchLink` starts it the way the CarPlay scene does (`ReactBoot`), and
+  only when the phone's scene delegate is `SubwavePhoneSceneDelegate`, which
+  adopts that window instead of starting a second copy. That delegate is the
+  CarPlay build's (`SUBWAVE_CARPLAY=1`, set in every EAS iOS profile). A local
+  prebuild without it answers the watch "didn't respond" until the app has been
+  opened once.
+- **The watch never checks a station password.** `POST /station-auth` and its
+  rate limit stay the iPhone's (CLAUDE.md). The watch uses the password the
+  iPhone verified, and with none it says to unlock the station on the iPhone.
+- **Do not add a `PrivacyInfo.xcprivacy` to `targets/watch/`.** React Native's
+  `pod install` already copies the app's aggregated manifest into the watch app
+  (it covers `UserDefaults`), and a second one fails the build with "Multiple
+  commands produce".
+- **The player keeps `stream-recovery.ts`'s rules in small.** It reloads only
+  when the media clock has stood still (6 s once playing, 15 s for a first
+  connection), never on a state event alone, never during an interruption, and
+  backs off to a minute while a station is down. Stopping closes the
+  connection: a live stream has no pause. No skip.
+- **A Live Activity tap opens the watch app** only because its bundle id is the
+  iPhone app's plus `.watchkitapp` and its Info.plist lists
+  `SubwaveLiveAttributes` under `WKSupportsLiveActivityLaunchAttributeTypes`
+  (watchOS 11.1+).
+- **Version lockstep, twice more.** App Store Connect rejects a watch app or
+  watch extension whose version or build number differs from the iPhone app's.
+  The marketing version follows `app.json` at prebuild; the build number is
+  written by EAS into each target's Info.plist. Check both new targets on the
+  first production build, as for the Live Activity.
+
+Iterate on it without the rest of the app:
+
+```bash
+npx expo prebuild -p ios --clean          # after any change to a target's config or _shared/
+
+# The watch app alone, for the watch simulator (needs no pods):
+cd ios && xcodebuild -project SUBWAVE.xcodeproj -target SUBWAVEWatch \
+  -sdk watchsimulator -configuration Debug build CODE_SIGNING_ALLOWED=NO SYMROOT=/tmp/subwave-watch
+
+xcrun simctl boot "<a watch simulator>"
+xcrun simctl install booted /tmp/subwave-watch/Debug-watchsimulator/SUBWAVEWatch.app
+xcrun simctl launch booted com.getsubwave.app.watchkitapp
+```
+
+Nothing scripted can tap a watch simulator, so a **debug** build takes two launch
+arguments: `-subwave.watch.output watch` picks the watch as the output for that
+launch, and `-subwaveAutoplay` presses play.
+
+To see both ends talk, pair a watch simulator with an iPhone one
+(`xcrun simctl pair <watch> <phone>`), then build and run the **SUBWAVE** scheme,
+which embeds the watch app (it lands in `SUBWAVE.app/Watch/`; install that copy
+on the watch simulator). Two things cost time the first time round:
+
+- **Do not build with `CODE_SIGNING_ALLOWED=NO` for this.** An unsigned
+  simulator build has no keychain, so the iPhone app cannot read a station login
+  ("Couldn't read this station login from secure storage") and the watch cannot
+  keep its secrets. The simulator's default ad-hoc signing is enough.
+- **The simulator's WatchConnectivity daemon can stall.** A message was once
+  delivered 80 s late there, with `Failed to allocate AVSystemController` in
+  `wcd`'s log, and the watch waited on its spinner meanwhile. Read
+  `xcrun simctl spawn <device> log show --predicate 'subsystem == "com.apple.wcd"'`
+  on both simulators before suspecting the code.
+
+Checked on paired simulators (watchOS 27.2, iOS 27.0, 2026-12-05): the station
+list reaches the watch; play on the watch tunes the iPhone in and the answer
+comes back; a tune-in made on the iPhone turns the watch's status on by itself;
+and the watch plays the MP3 mount by itself, `TUNING IN` then `ON AIR`. **Not
+checked, and each needs a real watch:** audio through headphones and the route
+picker, playback with the wrist down and the iPhone out of reach, the Digital
+Crown, a watch launching an iPhone app that is not running, the Live Activity
+tap, the complication on a face, and signing on EAS.
+
 ### App Intents — Siri, Shortcuts, Spotlight (iOS only)
 
 "Tune in" and "Tune out" are `AudioPlaybackIntent`s with Siri phrases

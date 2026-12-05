@@ -15,7 +15,14 @@ export interface IntentReply {
 /** What a Swift intent asks for (SubwaveIntentAction in
  *  targets/live-activity/_shared/SubwaveIntentBridge.swift). A string, since an
  *  OTA update can meet a binary with actions it doesn't know yet. */
-export type IntentAction = 'tuneIn' | 'tuneOut' | 'request' | 'nowPlaying' | 'like' | (string & {});
+export type IntentAction =
+  | 'tuneIn'
+  | 'tuneOut'
+  | 'request'
+  | 'nowPlaying'
+  | 'like'
+  | 'watchSync'
+  | (string & {});
 
 export type IntentHandler = (
   action: IntentAction,
