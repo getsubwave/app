@@ -127,6 +127,16 @@ build without CarPlay, drop it from that profile's `ios.env`. Signing needs
 regenerates the provisioning profile to include it. Details: [`TESTING.md`](./TESTING.md)
 "CarPlay".
 
+The Apple Watch app ships inside the iOS binary: two more targets, each with its
+own App ID and provisioning profile, `com.getsubwave.app.watchkitapp` (the watch
+app) and `com.getsubwave.app.watchkitapp.widget` (its complication). The first
+build after they were added has to be an interactive `eas build`, so EAS can
+register both and create their profiles; later builds reuse them. On that first
+build also check, before submitting, that both carry the iPhone app's version and
+build number (`TESTING.md`, "Apple Watch app": App Store Connect rejects a
+mismatch), and add **Apple Watch screenshots** to the version in App Store
+Connect, which it requires once a binary contains a watch app.
+
 Optional metadata push (name/subtitle/description/keywords/review notes live in
 [`store.config.json`](../store.config.json), owner-editable):
 
