@@ -302,6 +302,18 @@ would reach Android builds too (`npm test` checks). A plain local
   (sized to it) when it connects instead of starting a second copy. A process the
   car started has played nothing, so `ReactBoot` clears an on-air flag a killed app
   left set.
+- **JS timers behind a dark phone.** React Native fires timers from a display link
+  while the app is active and from an NSTimer in the background (`RCTTiming`). A
+  display link follows the iPhone's own display and stops when it is off, and with
+  SUB/WAVE on the car's screen the app stays active behind a locked phone. So every
+  `setTimeout` and `setInterval` stopped: 1.7.0's Now Playing in the car kept the
+  track it had until the phone was unlocked (Discord, 2026-12-08), and the stream
+  watchdog was stopped with it. `ScreenOffTimers` (same Swift file) tells `RCTTiming`
+  the app is in the background whenever no phone window is in the foreground, and
+  the opposite when one comes back. React Native core is prebuilt, so it reaches
+  `RCTTiming` by selector strings instead of a patch;
+  `scripts/carplay-timers.test.ts` fails if an upgrade renames one. JS still reads
+  `AppState` as `active` there, so the feed polls at its foreground rate.
 - **Multiple scenes are on with the flag.** Apple's CarPlay manifest sets
   `UIApplicationSupportsMultipleScenes` (the app declares a phone scene and a CarPlay
   one) and names `CPTemplateApplicationScene` as the CarPlay scene class, so the plugin
@@ -322,12 +334,17 @@ would reach Android builds too (`npm test` checks). A plain local
   (it must play), then open the phone app (it must fill the screen and show the same
   playback, tuned in, with no second player). On an iPad build with the flag, a
   second window (drag the app from the Dock) must close rather than open a player.
+  Then locked, which only a real iPhone shows (a simulator's display never turns
+  off): with SUB/WAVE's Now Playing on the car's screen, lock the phone and wait
+  through two track changes. The car must show each new title and cover without the
+  phone being unlocked. Repeat after a car-first launch with the phone never unlocked.
 - **Verified so far (2026-11):** it builds with Xcode 27, a normal phone launch
   goes through `SubwavePhoneSceneDelegate` (2026-10), and the plugin's plist edits
   are under `npm test`. A signed Release device build (automatic signing,
   `-allowProvisioningUpdates`) carries `com.apple.developer.carplay-audio` in its
   profile and the app's entitlements (2026-11-27). The CarPlay screens, the
-  car-first launch and the iPad second window are not yet run.
+  car-first launch and the iPad second window are not yet run, and neither is
+  `ScreenOffTimers` behind a locked phone (it builds for the simulator, 2026-12-11).
 
 ### Android Auto — the station list in the car (Android only)
 
