@@ -105,6 +105,10 @@ final class WatchModel {
     }
     player.onPhase = { [weak self] phase in self?.playerPhase = phase }
     player.onRemoteStop = { [weak self] in self?.player.stop() }
+    player.onRouteTaken = { [weak self] in
+      self?.notice =
+        "Your headphones are in use on another device. Choose them in the watch's Control Center, then play again."
+    }
     player.onRemotePlay = { [weak self] in
       guard let self else { return }
       Task { await self.startOnWatch() }

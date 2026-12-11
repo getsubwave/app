@@ -613,6 +613,11 @@ the audio has two homes, picked on the watch (`WatchOutput`):
 - **Apple Watch**: `WatchPlayer`, an `AVPlayer` on the station's stream.
   watchOS plays long audio only to Bluetooth headphones (or the speaker, on the
   watches that allow it) and shows its own route picker when none is connected.
+  Headphones connected to the **iPhone** are another matter: watchOS activates
+  the session, then interrupts it at once and never ends the interruption, so
+  an interruption before any audio stops the play and tells the listener to
+  choose the headphones in the watch's Control Center. The app cannot bring
+  them over itself.
   It asks for the AAC mount on a station whose feed says it serves one (fewer
   bits, for a watch on cellular) with MP3 behind it: a load that never plays
   gives way to MP3 for as long as that stream is wanted. Elsewhere it is MP3.
@@ -718,12 +723,22 @@ on the watch simulator). Two things cost time the first time round:
 Checked on paired simulators (watchOS 27.2, iOS 27.0, 2026-12-05): the station
 list reaches the watch; play on the watch tunes the iPhone in and the answer
 comes back; a tune-in made on the iPhone turns the watch's status on by itself;
-and the watch plays the MP3 mount by itself, `TUNING IN` then `ON AIR`. **Not
-checked, and each needs a real watch:** the AAC mount (the demo station serves
-none), audio through headphones and the route
-picker, playback with the wrist down and the iPhone out of reach, the Digital
-Crown, a watch launching an iPhone app that is not running, the Live Activity
-tap, the complication on a face, and signing on EAS.
+and the watch plays the MP3 mount by itself, `TUNING IN` then `ON AIR`.
+
+Checked on a real watch (Apple Watch Ultra 2, a signed Release build, 2026-12-11):
+the watch plays the 192 kbps MP3 mount to AirPods with its network going
+through the iPhone over Bluetooth, at about 425 kbps observed, and over Wi-Fi.
+With the AirPods connected to the iPhone, play on the watch stops and says so
+within a second or two, where it used to show `TUNING IN` for good. A dev-signed
+watch app needs **Developer Mode** on the watch (Settings → Privacy & Security),
+and when the Mac cannot reach the watch (`devicectl` "rejected the Bluetooth
+connection"), install the iPhone app and turn **Show App on Apple Watch** off
+and on in the iPhone's Watch app to move a new build across.
+
+**Not checked:** the AAC mount (no station in reach serves one), playback with
+the wrist down and the iPhone out of reach, the Digital Crown, a watch launching
+an iPhone app that is not running, the Live Activity tap, the complication on a
+face, and signing on EAS.
 
 ### App Intents — Siri, Shortcuts, Spotlight (iOS only)
 

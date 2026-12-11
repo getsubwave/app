@@ -12,7 +12,9 @@ import UIKit
 //   - An automatic reload counts as a failure until its item has stayed up, so
 //     a station that is down is asked less and less often, up to a minute.
 //   - Nothing reloads during an audio interruption (a call, Siri), which
-//     freezes the clock without anything being wrong.
+//     freezes the clock without anything being wrong. One that comes before
+//     any audio ends the play instead: it is the headphones being held by
+//     another device, and watchOS never ends it.
 //   - A live stream has no pause: stopping closes the connection, and playing
 //     again opens a new one at the live edge. No skip, since every listener
 //     shares the one stream.
@@ -35,6 +37,9 @@ final class WatchPlayer {
   /// Playing, or the system taking the audio away for good.
   var onRemotePlay: (() -> Void)?
   var onRemoteStop: (() -> Void)?
+  /// The play ended before any audio because the session was taken away: the
+  /// headphones are held by another device, the iPhone as a rule.
+  var onRouteTaken: (() -> Void)?
 
   /// How often the watchdog reads the clock.
   private static let tick: TimeInterval = 2
@@ -250,6 +255,15 @@ final class WatchPlayer {
     guard source != nil else { return }
     switch type {
     case .began:
+      // Headphones connected to the iPhone: watchOS activates the session,
+      // then interrupts it at once (reason default) and sends no end, so
+      // waiting would leave TUNING IN up for good. Only the system's picker
+      // can bring them over (checked on a watch, 2026-12-11).
+      if phase == .connecting {
+        stop()
+        onRouteTaken?()
+        return
+      }
       interrupted = true
     case .ended:
       interrupted = false
