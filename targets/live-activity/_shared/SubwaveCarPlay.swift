@@ -33,6 +33,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     didConnect interfaceController: CPInterfaceController
   ) {
     self.interfaceController = interfaceController
+    // Before React Native can start: it finds the timers as they are made.
+    ScreenOffTimers.install()
     // The car can launch SUB/WAVE with no phone screen at all, and a station
     // tap needs JS to answer the bridge.
     ReactBoot.startIfNeeded()
@@ -146,6 +148,114 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
   }
 }
 
+// MARK: - JS timers behind a dark phone
+
+/// Keeps JS timers running while SUB/WAVE is on the car's screen and the
+/// phone's is off.
+///
+/// React Native fires timers from a CADisplayLink while the app is active,
+/// and from an NSTimer once it is in the background (RCTTiming). A display
+/// link follows the iPhone's own display, which stops when that display is
+/// off. With the CarPlay scene in the foreground the app stays active behind
+/// a locked phone, so React Native keeps waiting on a display link that no
+/// longer fires and every setTimeout and setInterval stops: the station poll,
+/// so the car's Now Playing kept the track it had until the phone was
+/// unlocked, and the stream's watchdog with it.
+///
+/// So whenever no phone window is in the foreground, RCTTiming is told the
+/// app went to the background, which is true of the only display it can
+/// follow, and it is told the opposite when a phone window comes back. Wrong
+/// in either direction, timers still fire: an NSTimer runs with the screen on
+/// too.
+///
+/// React Native core is a prebuilt framework here, so this cannot be a patch
+/// to RCTTiming, and bridgeless React Native keeps its RCTTiming private. It
+/// is found as RCTDisplayLink wires it up, through `setPauseCallback:`, and
+/// driven by the two methods its own app notifications call. All three are
+/// matched by STRING, so scripts/carplay-timers.test.ts checks React Native
+/// still has them: without them this does nothing, and says nothing.
+@available(iOSApplicationExtension, unavailable)
+@MainActor
+enum ScreenOffTimers {
+  private static let timings = NSHashTable<NSObject>.weakObjects()
+  private static var observers: [NSObjectProtocol] = []
+  /// Whether this, not the app's own state, last put the timers on NSTimer.
+  private static var held = false
+
+  /// Must run before React Native starts, so before either scene delegate
+  /// starts it. Safe to call again.
+  static func install() {
+    guard observers.isEmpty else { return }
+    hookTimingCreation()
+    // RCTTiming returns to its display link on the app's own
+    // didBecomeActive and willEnterForeground, which is what the car showing
+    // SUB/WAVE behind a locked phone posts, so those are answered too.
+    let names = [
+      UIScene.didActivateNotification,
+      UIScene.willEnterForegroundNotification,
+      UIScene.didEnterBackgroundNotification,
+      UIScene.didDisconnectNotification,
+      UIApplication.didBecomeActiveNotification,
+      UIApplication.willEnterForegroundNotification,
+    ]
+    for name in names {
+      observers.append(
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+          // A turn later: after RCTTiming's own observer, and after a scene
+          // that "will" enter the foreground has.
+          Task { @MainActor in sync() }
+        })
+    }
+  }
+
+  private static func sync() {
+    let phoneShowing = UIApplication.shared.connectedScenes.contains {
+      $0 is UIWindowScene
+        && ($0.activationState == .foregroundActive || $0.activationState == .foregroundInactive)
+    }
+    if !phoneShowing {
+      held = true
+      send("appDidMoveToBackground")
+    } else if held {
+      held = false
+      send("appDidMoveToForeground")
+    }
+  }
+
+  private static func send(_ name: String) {
+    let selector = NSSelectorFromString(name)
+    for timing in timings.allObjects where timing.responds(to: selector) {
+      timing.perform(selector)
+    }
+  }
+
+  private static func adopt(_ timing: NSObject) {
+    timings.add(timing)
+    // A new RCTTiming assumes the display link.
+    sync()
+  }
+
+  /// RCTTiming's `setPauseCallback:` is called once per React Native
+  /// instance, on the JS thread, when RCTDisplayLink starts driving it (and
+  /// with nil when it stops). The original runs first, unchanged.
+  private static func hookTimingCreation() {
+    let selector = NSSelectorFromString("setPauseCallback:")
+    guard
+      let timingClass = NSClassFromString("RCTTiming"),
+      let method = class_getInstanceMethod(timingClass, selector)
+    else { return }
+    typealias Callback = @convention(block) () -> Void
+    typealias Setter = @convention(c) (AnyObject, Selector, Callback?) -> Void
+    let original = unsafeBitCast(method_getImplementation(method), to: Setter.self)
+    let replacement: @convention(block) (AnyObject, Callback?) -> Void = { timing, callback in
+      original(timing, selector, callback)
+      guard callback != nil, let timing = timing as? NSObject else { return }
+      DispatchQueue.main.async { adopt(timing) }
+    }
+    method_setImplementation(method, imp_implementationWithBlock(replacement))
+  }
+}
+
 // MARK: - Starting JS without the phone
 
 /// Under the scene life cycle React Native starts when the phone's window
@@ -189,6 +299,8 @@ final class PhoneSceneDelegate: ExpoAppSceneDelegate {
     willConnectTo session: UISceneSession,
     options connectionOptions: UIScene.ConnectionOptions
   ) {
+    // Before `super` starts React Native: it finds the timers as they are made.
+    ScreenOffTimers.install()
     guard
       let windowScene = scene as? UIWindowScene,
       let provider = UIApplication.shared.delegate as? ExpoReactNativeFactoryProvider,
