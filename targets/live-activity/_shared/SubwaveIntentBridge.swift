@@ -20,6 +20,9 @@ enum SubwaveIntentAction: String {
   case request
   case nowPlaying
   case like
+  /// Not an intent: the Apple Watch app asking for its stations
+  /// (targets/watch/_shared/SubwaveWatchLink.swift, src/intents/watch-sync.ts).
+  case watchSync
 }
 
 enum SubwaveIntentBridge {

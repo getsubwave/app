@@ -4,11 +4,13 @@
 // screen mounts.
 
 import { setIntentHandler } from '../../modules/app-intents';
+import { loadStationCredentials, loadStationPassword, loadStations } from '@/lib/station';
 import { intentDeadline } from './deadline';
 import { likeHeardTrack, whatsPlaying } from './on-air';
 import { askForSong } from './request-reply';
 import { activeStation, NO_STATION_MESSAGE } from './station';
 import { tuneIn, tuneOut } from './tune';
+import { watchSync } from './watch-sync';
 
 export function registerIntentHandlers(): void {
   setIntentHandler(async (action, args, sentDeadline) => {
@@ -18,6 +20,13 @@ export function registerIntentHandlers(): void {
         return tuneIn(args.station, deadline);
       case 'tuneOut':
         return tuneOut();
+      // The Apple Watch app, not Siri: targets/watch/_shared/SubwaveWatchLink.swift.
+      case 'watchSync':
+        return watchSync({
+          loadStore: loadStations,
+          credentialsFor: loadStationCredentials,
+          passwordFor: loadStationPassword,
+        });
       case 'request':
       case 'nowPlaying':
       case 'like': {
