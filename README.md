@@ -1,5 +1,7 @@
 # SUB/WAVE native app
 
+> **This repo no longer takes code.** The app's development moved into the SUB/WAVE apps monorepo (private), where it lives in `apps/mobile` with its full history. This repo stays open for bug reports and feature requests: [open an issue](https://github.com/getsubwave/app/issues/new) and it'll be picked up from there.
+
 Native iOS + Android player for [SUB/WAVE](../README.md) — built with Expo + react-native-track-player. Full feature parity with the web player (`../web`), multi-station: enter any SUB/WAVE station's URL, switch between them, with one featured default.
 
 ## Stack
